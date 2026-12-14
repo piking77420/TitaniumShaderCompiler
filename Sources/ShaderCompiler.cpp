@@ -245,12 +245,23 @@ namespace Ti::ShaderCompiler
                                                  getComPtr(ctx.includeHandler), IID_PPV_ARGS(&result));
             if (FAILED(hres))
             {
-                HRESULT compileStatus;
-                result->GetStatus(&compileStatus);
+                return std::unexpected(std::string("DXC API call failed."));
+            }
 
+            // check for errors
+            {
+                HRESULT compileStatus = S_OK;
+                compileStatus = result->GetStatus(&compileStatus);
                 ComPtr<IDxcBlobUtf8> errors;
-                result->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&errors), nullptr);
-                return std::unexpected(std::string(errors->GetStringPointer()));
+                if (FAILED(compileStatus))
+                {
+                    if (errors && errors->GetStringLength() > 0)
+                    {
+                        return std::unexpected(std::string(errors->GetStringPointer(), errors->GetStringLength()));
+                    }
+
+                    return std::unexpected(std::string("Shader compilation failed."));
+                }
             }
 
             ComPtr<IDxcBlob> code;
